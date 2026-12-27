@@ -19,7 +19,7 @@ const VALID_STATUSES = new Set<CompanyStatus>([
 ]);
 
 export async function loadCompanies(signal?: AbortSignal): Promise<Company[]> {
-  const response = await fetch("/data/companies.csv", { signal });
+  const response = await fetch(`${import.meta.env.BASE_URL}data/companies.csv`, { signal });
   if (!response.ok) {
     throw new Error(`Unable to load company records (${response.status}).`);
   }
