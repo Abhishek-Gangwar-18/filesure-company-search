@@ -68,6 +68,18 @@ export function parseCompaniesCsv(csv: string): CompanyLoadResult {
     transform: (value) => value.trim(),
   });
 
+  const duplicateHeaderError = parsed.errors.find((error) => {
+    const errorCode: string = error.code;
+
+    return errorCode === "DuplicateHeaders";
+  });
+
+  if (duplicateHeaderError || parsed.meta.renamedHeaders) {
+    throw new Error(
+      "Invalid company dataset. Duplicate CSV columns were found.",
+    );
+  }
+
   const headers = parsed.meta.fields ?? [];
 
   // Validate the CSV structure before processing any records.

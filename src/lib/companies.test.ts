@@ -75,7 +75,7 @@ describe("company CSV parsing", () => {
     ].join("\n");
 
     expect(() => parseCompaniesCsv(csv)).toThrow(
-      /Duplicate columns/,
+      "Invalid company dataset. Duplicate CSV columns were found.",
     );
   });
 
