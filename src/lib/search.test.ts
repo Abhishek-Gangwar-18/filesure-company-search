@@ -99,6 +99,33 @@ describe("company search", () => {
     expect(searchCompanies(companies, fuse, " ")).toHaveLength(0);
   });
 
+
+  it("treats repeated whitespace the same as normal whitespace", () => {
+    const normalResults = searchCompanies(
+      companies,
+      fuse,
+      "Northstar Legal Private Limited",
+    );
+
+    const spacedResults = searchCompanies(
+      companies,
+      fuse,
+      "  Northstar    Legal   Private Limited  ",
+    );
+
+    expect(spacedResults.map((result) => result.company.company_number))
+      .toEqual(normalResults.map((result) => result.company.company_number));
+  });
+
+  it.each(["ptc", "plc", "2023"])(
+    "does not search company-number fragments for the query %s",
+    (query) => {
+      const results = searchCompanies(companies, fuse, query);
+
+      expect(results).toHaveLength(0);
+    },
+  );
+
   it("guards against excessively long queries", () => {
     expect(searchCompanies(companies, fuse, "x".repeat(301))).toHaveLength(0);
   });

@@ -1,3 +1,4 @@
+
 import Papa from "papaparse";
 import type { Company, CompanyStatus } from "../types/company";
 
@@ -24,42 +25,35 @@ export interface CompanyLoadResult {
   skippedRows: number;
 }
 
-export async function loadCompanies(
-  signal?: AbortSignal,
-): Promise<CompanyLoadResult> {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/companies.csv`, { signal });
-  if (!response.ok) {
-    throw new Error(`Unable to load company records (${response.status}).`);
-  }
-
-  const csv = await response.text();
+export function parseCompaniesCsv(csv: string): CompanyLoadResult {
   const parsed = Papa.parse<CsvRow>(csv, {
     header: true,
     skipEmptyLines: "greedy",
     transformHeader: (header) => header.trim(),
   });
 
-  // Rows with the wrong number of fields can be skipped safely.
-  const fieldMismatchRows = new Set(
-    parsed.errors
-      .filter((error) => error.type === "FieldMismatch")
-      .map((error) => error.row),
-  );
+  // Skip rows PapaParse can identify as malformed.
+  const malformedRows = new Set<number>();
 
-  // Any other CSV error means the file itself cannot be trusted.
-  const fatalError = parsed.errors.find((error) => error.type !== "FieldMismatch");
-  if (fatalError) {
-    throw new Error(`The company dataset could not be read: ${fatalError.message}`);
+  for (const error of parsed.errors) {
+    if (typeof error.row === "number" && Number.isInteger(error.row)) {
+      malformedRows.add(error.row);
+    } else {
+      // Without a row number, we cannot safely identify what to skip.
+      throw new Error(
+        `The company dataset could not be read safely: ${error.message}`,
+      );
+    }
   }
 
   const companies: Company[] = [];
   const identifiers = new Set<string>();
-  let skippedRows = fieldMismatchRows.size;
+  let skippedRows = malformedRows.size;
 
   parsed.data.forEach((row, index) => {
-    // Skip rows with missing or extra CSV fields.
-    if (fieldMismatchRows.has(index) || row.__parsed_extra?.length) {
-      if (!fieldMismatchRows.has(index)) skippedRows++;
+    // Skip rows with CSV parsing errors or extra fields.
+    if (malformedRows.has(index) || row.__parsed_extra?.length) {
+      if (!malformedRows.has(index)) skippedRows++;
       return;
     }
 
@@ -96,4 +90,20 @@ export async function loadCompanies(
   });
 
   return { companies, skippedRows };
+}
+
+export async function loadCompanies(
+  signal?: AbortSignal,
+): Promise<CompanyLoadResult> {
+  const response = await fetch(
+    `${import.meta.env.BASE_URL}data/companies.csv`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Unable to load company records (${response.status}).`);
+  }
+
+  const csv = await response.text();
+  return parseCompaniesCsv(csv);
 }
