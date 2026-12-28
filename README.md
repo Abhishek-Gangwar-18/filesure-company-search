@@ -4,6 +4,10 @@ A responsive, browser-based directory for finding company records by registered 
 
 The app loads a 600-record demonstration CSV directly in the browser. It does not require an API, server, or database.
 
+## Live demo
+
+[Open Filesure Company Search](https://filesure-company-search-navy.vercel.app/)
+
 ## Features
 
 - **Flexible company search:** typo-tolerant name search, exact current- and previous-name matching, and direct registration-number matching.
