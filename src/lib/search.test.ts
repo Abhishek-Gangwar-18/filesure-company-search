@@ -129,4 +129,111 @@ describe("company search", () => {
   it("guards against excessively long queries", () => {
     expect(searchCompanies(companies, fuse, "x".repeat(301))).toHaveLength(0);
   });
+  
+  it("finds a company using a substring of its registration number", () => {
+    const results = searchCompanies(
+      companies,
+      fuse,
+      "2020PTC000001",
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].company.company_number).toBe(
+      "U00001DL2020PTC000001",
+    );
+    expect(results[0].matchedBy).toBe("company number");
+  });
+
+  it("finds a company using the ending digits of its registration number", () => {
+    const results = searchCompanies(
+      companies,
+      fuse,
+      "000001",
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].company.company_number).toBe(
+      "U00001DL2020PTC000001",
+    );
+  });
+
+  it("prioritizes exact registration-number matches over partial matches", () => {
+    const exactCompany: Company = {
+      ...companies[0],
+      company_number: "U00001DL2020PTC000001",
+    };
+
+    const partialCompany: Company = {
+      ...companies[1],
+      company_number: "U00001DL2020PTC00000199",
+    };
+
+    const testCompanies = [partialCompany, exactCompany];
+    const testFuse = createCompanyFuse(testCompanies);
+
+    const results = searchCompanies(
+      testCompanies,
+      testFuse,
+      "U00001DL2020PTC000001",
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].company).toEqual(exactCompany);
+  });
+
+  it("returns exact current-name and previous-name matches together", () => {
+    const sharedName = "Northstar Legal Private Limited";
+
+    const testCompanies: Company[] = [
+      {
+        ...companies[0],
+        name: "Different Current Company",
+        old_name: sharedName,
+      },
+      {
+        ...companies[1],
+        name: sharedName,
+        old_name: null,
+      },
+    ];
+
+    const testFuse = createCompanyFuse(testCompanies);
+
+    const results = searchCompanies(
+      testCompanies,
+      testFuse,
+      sharedName,
+    );
+
+    expect(results).toHaveLength(2);
+
+    expect(results.map((result) => result.matchedBy)).toEqual([
+      "current name",
+      "previous name",
+    ]);
+  });
+
+  it("does not return the same company twice when both names match", () => {
+    const sharedName = "Northstar Legal Private Limited";
+
+    const testCompanies: Company[] = [
+      {
+        ...companies[0],
+        name: sharedName,
+        old_name: sharedName,
+      },
+    ];
+
+    const testFuse = createCompanyFuse(testCompanies);
+
+    const results = searchCompanies(
+      testCompanies,
+      testFuse,
+      sharedName,
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].matchedBy).toBe("current name");
+  });
+
 });
