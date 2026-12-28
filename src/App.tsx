@@ -143,7 +143,17 @@ export default function App() {
             </div>
           </div>
         </section>
-
+          {skippedRows > 0 && (
+            <div
+              role="status"
+              className="mb-5 rounded-xl border border-amber-200
+                bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              {skippedRows} invalid CSV{" "}
+              {skippedRows === 1 ? "row was" : "rows were"} skipped.
+              Showing {companies.length} valid company records.
+            </div>
+          )}
         <section className="mt-9 sm:mt-11" aria-live="polite" aria-busy={loading}>
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
