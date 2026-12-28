@@ -18,53 +18,81 @@ const VALID_STATUSES = new Set<CompanyStatus>([
   "Under Liquidation",
 ]);
 
-export async function loadCompanies(signal?: AbortSignal): Promise<Company[]> {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/companies.csv`, { signal });
-  if (!response.ok) {
-    throw new Error(`Unable to load company records (${response.status}).`);
+export interface CompanyLoadResult {
+  companies: Company[];
+  skippedRows: number;
+}
+
+export async function loadCompanies(
+  signal?: AbortSignal): Promise<CompanyLoadResult> {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/companies.csv`, { signal });
+    if (!response.ok) {
+      throw new Error(`Unable to load company records (${response.status}).`);
   }
 
   const csv = await response.text();
-  const parsed = Papa.parse<CsvRow>(csv, {
-    header: true,
-    skipEmptyLines: "greedy",
-    transformHeader: (header) => header.trim(),
-  });
+    // Skip recoverable rows with an incorrect number of fields.
+  const fieldMismatchRows = new Set(
+    parsed.errors
+      .filter((error) => error.type === "FieldMismatch")
+      .map((error) => error.row)
+  );
 
-  if (parsed.errors.length > 0) {
-    throw new Error(`The company dataset could not be read: ${parsed.errors[0].message}`);
+  // Some CSV errors cannot safely be isolated to one row.
+  const fatalError = parsed.errors.find(
+    (error) => error.type !== "FieldMismatch"
+  );
+
+  if (fatalError) {
+    throw new Error(
+      `The company dataset could not be read: ${fatalError.message}`
+    );
   }
 
-  const companies = parsed.data.map((row, index): Company => {
+  const companies: Company[] = [];
+  const identifiers = new Set<string>();
+
+  let skippedRows = fieldMismatchRows.size;
+
+  parsed.data.forEach((row, index) => {
+    // Skip rows with missing or extra CSV fields.
+    if (fieldMismatchRows.has(index) || row.__parsed_extra?.length) {
+      if (!fieldMismatchRows.has(index)) {
+        skippedRows++;
+      }
+      return;
+    }
+
     const status = (row.status ?? "").trim() as CompanyStatus;
-    const capital = Number(row.paid_up_capital_inr);
+    const capitalRaw = row.paid_up_capital_inr?.trim() ?? "";
+    const capital = Number(capitalRaw);
+    const companyNumber = row.company_number?.trim() ?? "";
 
     if (
-      !row.company_number?.trim() ||
+      !companyNumber ||
       !row.name?.trim() ||
       !row.state?.trim() ||
       !row.incorporated?.trim() ||
       !VALID_STATUSES.has(status) ||
-      !Number.isFinite(capital)
+      !capitalRaw ||
+      !Number.isFinite(capital) ||
+      identifiers.has(companyNumber)
     ) {
-      throw new Error(`Invalid company record at CSV row ${index + 2}.`);
+      skippedRows++;
+      return;
     }
 
-    return {
-      company_number: row.company_number.trim(),
+    identifiers.add(companyNumber);
+
+    companies.push({
+      company_number: companyNumber,
       name: row.name.trim(),
       old_name: row.old_name?.trim() || null,
       state: row.state.trim(),
       incorporated: row.incorporated.trim(),
       status,
       paid_up_capital_inr: capital,
-    };
+    });
   });
 
-  const identifiers = new Set(companies.map((company) => company.company_number));
-  if (identifiers.size !== companies.length) {
-    throw new Error("The dataset contains duplicate company registration numbers.");
-  }
-
-  return companies;
-}
+  return { companies, skippedRows };
