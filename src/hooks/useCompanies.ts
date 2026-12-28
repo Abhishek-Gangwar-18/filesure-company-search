@@ -12,12 +12,13 @@ export function useCompanies() {
     const controller = new AbortController();
 
     loadCompanies(controller.signal)
-      .then(setCompanies)
-      .catch((cause: unknown) => {
+      .then(({ companies, skippedRows }) => {
+        setCompanies(companies);
+        setSkippedRows(skippedRows);
+      }).catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
         setError(cause instanceof Error ? cause.message : "Something went wrong loading company records.");
-      })
-      .finally(() => {
+      }).finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
 
@@ -26,5 +27,5 @@ export function useCompanies() {
 
   const fuse = useMemo(() => createCompanyFuse(companies), [companies]);
 
-  return { companies, fuse, loading, error };
+  return { companies, fuse, loading, error, skippedRows };
 }
