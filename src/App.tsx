@@ -23,7 +23,7 @@ const PAGE_SIZE = 20;
 const EXAMPLES = ["Bluepeak", "Everline Foods", "U26441RJ1988PLC100137"];
 
 export default function App() {
-  const { companies, fuse, loading, error } = useCompanies();
+  const {companies,fuse,loading,error,skippedRows,} = useCompanies();
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
   const [status, setStatus] = useState("");
