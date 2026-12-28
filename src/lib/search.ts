@@ -19,16 +19,27 @@ export function searchCompanies(
   if (!query || query.length > MAX_QUERY_LENGTH) return [];
 
   const normalizedQuery = normalizeIdentifier(query);
-  const directIdentifierMatches = normalizedQuery.length >= 3 ? companies
-    .filter((company) => {
-      const number = normalizeIdentifier(company.company_number);
-      return number === normalizedQuery || number.includes(normalizedQuery);
-    })
-    .map((company): SearchMatch => ({
-      company,
-      matchedBy: "company number",
-      score: normalizeIdentifier(company.company_number) === normalizedQuery ? -1 : 0,
-    })) : [];
+  const isIdentifierQuery = /\d/.test(query);
+
+  const directIdentifierMatches =
+    isIdentifierQuery && normalizedQuery.length >= 3
+      ? companies
+          .filter((company) => {
+            const number = normalizeIdentifier(company.company_number);
+            return (
+              number === normalizedQuery ||
+              number.includes(normalizedQuery)
+            );
+          })
+          .map((company): SearchMatch => ({
+            company,
+            matchedBy: "company number",
+            score:
+              normalizeIdentifier(company.company_number) === normalizedQuery
+                ? -1
+                : 0,
+          }))
+      : [];
 
   if (directIdentifierMatches.some((match) => match.score === -1)) {
     return directIdentifierMatches.filter((match) => match.score === -1);
