@@ -9,6 +9,7 @@ type CsvRow = {
   incorporated?: string;
   status?: string;
   paid_up_capital_inr?: string;
+  __parsed_extra?: string[];
 };
 
 const VALID_STATUSES = new Set<CompanyStatus>([
@@ -24,42 +25,41 @@ export interface CompanyLoadResult {
 }
 
 export async function loadCompanies(
-  signal?: AbortSignal): Promise<CompanyLoadResult> {
-    const response = await fetch(`${import.meta.env.BASE_URL}data/companies.csv`, { signal });
-    if (!response.ok) {
-      throw new Error(`Unable to load company records (${response.status}).`);
+  signal?: AbortSignal,
+): Promise<CompanyLoadResult> {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/companies.csv`, { signal });
+  if (!response.ok) {
+    throw new Error(`Unable to load company records (${response.status}).`);
   }
 
   const csv = await response.text();
-    // Skip recoverable rows with an incorrect number of fields.
+  const parsed = Papa.parse<CsvRow>(csv, {
+    header: true,
+    skipEmptyLines: "greedy",
+    transformHeader: (header) => header.trim(),
+  });
+
+  // Rows with the wrong number of fields can be skipped safely.
   const fieldMismatchRows = new Set(
     parsed.errors
       .filter((error) => error.type === "FieldMismatch")
-      .map((error) => error.row)
+      .map((error) => error.row),
   );
 
-  // Some CSV errors cannot safely be isolated to one row.
-  const fatalError = parsed.errors.find(
-    (error) => error.type !== "FieldMismatch"
-  );
-
+  // Any other CSV error means the file itself cannot be trusted.
+  const fatalError = parsed.errors.find((error) => error.type !== "FieldMismatch");
   if (fatalError) {
-    throw new Error(
-      `The company dataset could not be read: ${fatalError.message}`
-    );
+    throw new Error(`The company dataset could not be read: ${fatalError.message}`);
   }
 
   const companies: Company[] = [];
   const identifiers = new Set<string>();
-
   let skippedRows = fieldMismatchRows.size;
 
   parsed.data.forEach((row, index) => {
     // Skip rows with missing or extra CSV fields.
     if (fieldMismatchRows.has(index) || row.__parsed_extra?.length) {
-      if (!fieldMismatchRows.has(index)) {
-        skippedRows++;
-      }
+      if (!fieldMismatchRows.has(index)) skippedRows++;
       return;
     }
 

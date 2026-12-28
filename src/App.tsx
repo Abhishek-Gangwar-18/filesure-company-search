@@ -97,7 +97,7 @@ export default function App() {
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <a href="/" className="flex min-w-0 items-center gap-3" aria-label="Filesure company search home">
+          <a href={import.meta.env.BASE_URL} className="flex min-w-0 items-center gap-3" aria-label="Filesure company search home">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-900/15"><Building2 size={20} aria-hidden="true" /></span>
             <span className="min-w-0"><span className="block text-[15px] font-extrabold tracking-tight text-slate-950">Filesure</span><span className="block text-[11px] font-medium tracking-wide text-slate-500">COMPANY INTELLIGENCE</span></span>
           </a>

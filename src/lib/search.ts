@@ -22,13 +22,13 @@ export function searchCompanies(
   const isIdentifierQuery = /\d/.test(query);
 
   const directIdentifierMatches =
-    isIdentifierQuery && normalizedQuery.length >= 3
+    isIdentifierQuery && normalizedQuery.length >= 6
       ? companies
           .filter((company) => {
             const number = normalizeIdentifier(company.company_number);
             return (
               number === normalizedQuery ||
-              number.includes(normalizedQuery)
+              number.startsWith(normalizedQuery)
             );
           })
           .map((company): SearchMatch => ({
@@ -81,7 +81,11 @@ export function searchCompanies(
       };
     });
 
-  return [...directIdentifierMatches, ...fuzzyMatches].sort((a, b) => a.score - b.score);
+  const ranked = [...directIdentifierMatches, ...fuzzyMatches].sort((a, b) => a.score - b.score);
+  if (ranked.length === 0) return ranked;
+  const bestScore = ranked[0].score;
+  // Keep results close to the best hit. A fixed cutoff would drop real typo matches.
+  return ranked.filter((match) => match.score <= bestScore + 0.3);
 }
 
 export function createCompanyFuse(companies: Company[]): Fuse<Company> {
