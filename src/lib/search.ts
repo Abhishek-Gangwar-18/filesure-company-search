@@ -89,7 +89,6 @@ export function createCompanyFuse(companies: Company[]): Fuse<Company> {
     keys: [
       { name: "name", weight: 0.58 },
       { name: "old_name", weight: 0.32 },
-      { name: "company_number", weight: 0.1 },
     ],
     includeScore: true,
     includeMatches: true,
