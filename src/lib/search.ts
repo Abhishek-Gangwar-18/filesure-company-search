@@ -19,7 +19,7 @@ export function searchCompanies(
     .trim()
     .replace(/\s+/g, " ");
 
-  if (!query || query.length > MAX_QUERY_LENGTH) return [];
+  if (!/[a-z0-9]/i.test(query)) return [];
 
   const normalizedQuery = normalizeIdentifier(query);
   const isIdentifierQuery = /\d/.test(query);
