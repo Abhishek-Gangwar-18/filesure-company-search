@@ -96,3 +96,4 @@ export async function loadCompanies(
   });
 
   return { companies, skippedRows };
+}
