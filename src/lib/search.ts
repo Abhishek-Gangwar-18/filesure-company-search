@@ -12,7 +12,10 @@ export function searchCompanies(
   fuse: Fuse<Company>,
   rawQuery: string,
 ): SearchMatch[] {
-  const query = rawQuery.trim();
+  const query = rawQuery
+  .normalize("NFKC")
+  .trim()
+  .replace(/\s+/g, " ");
   if (!query || query.length > MAX_QUERY_LENGTH) return [];
 
   const normalizedQuery = normalizeIdentifier(query);
