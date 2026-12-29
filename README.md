@@ -1,6 +1,6 @@
 # Filesure Company Search
 
-A fast, browser-based search over company registration records. It finds a company even when the name is misspelled, when it is searched by a previous name, or when only the registration number is known, and it shows enough on each result to tell near-identical companies apart.
+A fast, browser-based search over company registration records. It finds a company even when the name is misspelled, when it is searched by a previous name, or when only part of the registration number is known, and it shows enough on each result to tell near-identical companies apart.
 
 **[Open the live demo](https://filesure-company-search-navy.vercel.app/)**
 
@@ -12,11 +12,13 @@ People rarely type a company's name the way it is registered. The search is buil
 
 - **Name, previous name, or registration number.** One box covers all three.
 - **Typo tolerance.** "Chandka Textiles" finds "Chandika Textiles". An extra or missing letter still resolves.
-- **Partial registration numbers.** `u63241up` finds `U63241UP2023PTC100000`, in any case.
+- **Partial registration numbers.** `U6324` is enough to find `U63241UP2023PTC100000`, in any case, with or without spaces and dashes.
+- **Typos inside a registration number.** `U63241UPX023PTC100000` still finds the company.
+- **No junk on short queries.** Below four characters the search needs a real substring hit, so `abc` returns nothing instead of pulling back dozens of unrelated companies.
 - **Results you can tell apart.** 132 company names appear more than once in the dataset, so every card carries the registration number, state, incorporation date, status and paid-up capital.
-- **Match reasons.** Each card says whether it matched on the current name, a previous name, a similar name or the registration number.
+- **Match reasons.** Each card says whether it matched on the current name, a previous name, a similar name or the registration number, and highlights the characters that matched.
 - **Filters.** Narrow by registered state and company status, and stack them on top of a search.
-- **Honest empty and error states.** No match explains what to try next. An overlong query says so instead of failing silently. Malformed CSV rows are skipped and counted rather than breaking the page.
+- **Honest empty and error states.** No match explains what to try next. A query with no letters or digits gets its own message instead of a misleading "no companies found". An overlong query says so instead of failing silently. Malformed CSV rows are skipped and counted rather than breaking the page.
 - **Responsive and keyboard accessible.** Works at 360px, has a skip link, visible focus styles and a live results region for screen readers.
 
 ## Screenshots
@@ -29,12 +31,13 @@ People rarely type a company's name the way it is registered. The search is buil
 
 ## How the search works
 
-The interesting part of this project is the matching order in `src/lib/search.ts`. It runs in four steps and stops as early as it honestly can.
+The interesting part of this project is the matching order in `src/lib/search.ts`. It runs in five steps and stops as early as it honestly can.
 
 1. **Normalise the query.** Unicode NFKC, trim, collapse internal whitespace, then reject anything empty, longer than 300 characters, or containing no letters or digits. Without that last guard a query like `@@@` normalises to an empty string and matches every record.
-2. **Exact tiers, in order.** Registration number first, then an exact current-name match, then an exact previous-name match, comparing on a normalised form with punctuation and spacing removed. A hit here returns immediately, so a precise query is never diluted by fuzzy noise.
-3. **Fuzzy matching.** Fuse.js over `name` and `old_name`, threshold 0.36, location-independent. Registration numbers are deliberately *not* a Fuse key: they are handled by step 2, and leaving them in fuzzy matching made a three-letter query like `ptc` match all 506 records containing PTC in their number.
-4. **Rank and cut.** Sort by score, then keep only results within 0.3 of the best score. This is a relative margin rather than a fixed cutoff on purpose. Real typo matches score high (`Chandka Textiles` hits its target at 0.448), so any fixed threshold low enough to cut the noise also throws away the typo tolerance the tool exists for.
+2. **Exact tiers, in order.** Registration number first, then an exact current-name match, then an exact previous-name match, comparing on a normalised form with punctuation and spacing removed. A hit here returns immediately, so a precise query is never diluted by fuzzy noise. A partial number needs at least five characters before it is treated as a number, so `U6324` works and a stray digit does not match the whole directory.
+3. **Short queries skip fuzzy matching.** Under four characters Fuse is far too permissive: `abc` matched 51 of the 600 records and `plc` matched 16, all of them unrelated, all labelled as current-name matches. Below four characters the search now requires a plain substring hit on the current or previous name and returns nothing otherwise.
+4. **Fuzzy matching.** Fuse.js over `name` (weight 0.58), `old_name` (0.32) and `company_number` (0.45), threshold 0.36, location-independent. The number key is what lets a typo inside a long registration number still resolve. A result that matched only on the number is dropped unless the query contains a digit and is at least five characters, so a name search can never be dragged in by a number.
+5. **Rank and cut.** Sort by score, then keep only results within 0.3 of the best score. This is a relative margin rather than a fixed cutoff on purpose. Real typo matches score high (`Chandka Textiles` hits its target at 0.448), so any fixed threshold low enough to cut the noise also throws away the typo tolerance the tool exists for.
 
 Filters are applied after matching, and the list is paginated at 20 per page.
 
@@ -44,11 +47,13 @@ Filters are applied after matching, and the list is paginated at 20 per page.
 pnpm test
 ```
 
-38 tests, all passing, covering the parts where behaviour is easy to get wrong:
+44 tests, all passing, covering the parts where behaviour is easy to get wrong:
 
-- matching by registration number, by partial number, and by previous name
+- matching by registration number, by partial number from five characters up, and by previous name
+- a typo inside a registration number, a transposed pair of digits, and lower case numbers
 - that an exact name returns its exact records without weak fuzzy noise
 - that a misspelled full name still resolves through Fuse
+- that short queries match by substring only, and that a one-character query returns nothing
 - that repeated and leading whitespace produce the same result as a single space
 - that empty, punctuation-only and overlong queries return nothing
 - CSV parsing: extra fields, missing required values, duplicate numbers, duplicate headers, header-only files
@@ -58,7 +63,7 @@ pnpm test
 - React 19 and TypeScript
 - Vite 6
 - Tailwind CSS 4
-- Fuse.js for fuzzy name matching
+- Fuse.js for fuzzy matching
 - Papa Parse for CSV parsing
 - Vitest for tests
 - pnpm
@@ -117,6 +122,7 @@ src/
   utils/formatters.ts      Currency and date formatting
   App.tsx                  Page state and result composition
 docs/                      Screenshots used in this README
+ai-chats/                  The ChatGPT conversation used while building this
 ```
 
 ## What I would do next
