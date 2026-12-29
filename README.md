@@ -1,24 +1,59 @@
 # Filesure Company Search
 
-A responsive, browser-based directory for finding company records by registered name, previous name, or company registration number. Search results can be refined by registered state and company status.
+A fast, browser-based search over company registration records. It finds a company even when the name is misspelled, when it is searched by a previous name, or when only the registration number is known, and it shows enough on each result to tell near-identical companies apart.
 
-The app loads a 600-record demonstration CSV directly in the browser. It does not require an API, server, or database.
+**[Open the live demo](https://filesure-company-search-navy.vercel.app/)**
 
-## Live demo
+![Filesure Company Search](docs/desktop.png)
 
-[Open Filesure Company Search](https://filesure-company-search-navy.vercel.app/)
+## What it does
 
-## Features
+People rarely type a company's name the way it is registered. The search is built around that.
 
-- **Flexible company search:** typo-tolerant name search, exact current- and previous-name matching, and direct registration-number matching.
-- **Useful match context:** results indicate whether a match came from a company number, current name, previous name, or a similar name. Matching text is highlighted where available.
-- **Filters:** narrow results by registered state and company status, or reset filters.
-- **Numbered pagination:** browse 20 results per page with responsive page controls.
-- **Company details:** view the company number, previous name (when available), state, incorporation date, status, and paid-up capital.
-- **Input and data feedback:** loading and error states, a message for overlong queries, and a count of invalid CSV rows skipped during loading.
-- **Accessible, responsive interface:** semantic controls, keyboard focus styles, a skip link, and layouts for small and large screens.
+- **Name, previous name, or registration number.** One box covers all three.
+- **Typo tolerance.** "Chandka Textiles" finds "Chandika Textiles". An extra or missing letter still resolves.
+- **Partial registration numbers.** `u63241up` finds `U63241UP2023PTC100000`, in any case.
+- **Results you can tell apart.** 132 company names appear more than once in the dataset, so every card carries the registration number, state, incorporation date, status and paid-up capital.
+- **Match reasons.** Each card says whether it matched on the current name, a previous name, a similar name or the registration number.
+- **Filters.** Narrow by registered state and company status, and stack them on top of a search.
+- **Honest empty and error states.** No match explains what to try next. An overlong query says so instead of failing silently. Malformed CSV rows are skipped and counted rather than breaking the page.
+- **Responsive and keyboard accessible.** Works at 360px, has a skip link, visible focus styles and a live results region for screen readers.
 
-## Technology
+## Screenshots
+
+| Search results, three companies with the same name | No matches |
+| --- | --- |
+| ![Search results](docs/search.png) | ![Empty state](docs/empty.png) |
+
+<img src="docs/mobile.png" alt="Mobile layout at 430px" width="300">
+
+## How the search works
+
+The interesting part of this project is the matching order in `src/lib/search.ts`. It runs in four steps and stops as early as it honestly can.
+
+1. **Normalise the query.** Unicode NFKC, trim, collapse internal whitespace, then reject anything empty, longer than 300 characters, or containing no letters or digits. Without that last guard a query like `@@@` normalises to an empty string and matches every record.
+2. **Exact tiers, in order.** Registration number first, then an exact current-name match, then an exact previous-name match, comparing on a normalised form with punctuation and spacing removed. A hit here returns immediately, so a precise query is never diluted by fuzzy noise.
+3. **Fuzzy matching.** Fuse.js over `name` and `old_name`, threshold 0.36, location-independent. Registration numbers are deliberately *not* a Fuse key: they are handled by step 2, and leaving them in fuzzy matching made a three-letter query like `ptc` match all 506 records containing PTC in their number.
+4. **Rank and cut.** Sort by score, then keep only results within 0.3 of the best score. This is a relative margin rather than a fixed cutoff on purpose. Real typo matches score high (`Chandka Textiles` hits its target at 0.448), so any fixed threshold low enough to cut the noise also throws away the typo tolerance the tool exists for.
+
+Filters are applied after matching, and the list is paginated at 20 per page.
+
+## Tests
+
+```bash
+pnpm test
+```
+
+38 tests, all passing, covering the parts where behaviour is easy to get wrong:
+
+- matching by registration number, by partial number, and by previous name
+- that an exact name returns its exact records without weak fuzzy noise
+- that a misspelled full name still resolves through Fuse
+- that repeated and leading whitespace produce the same result as a single space
+- that empty, punctuation-only and overlong queries return nothing
+- CSV parsing: extra fields, missing required values, duplicate numbers, duplicate headers, header-only files
+
+## Tech
 
 - React 19 and TypeScript
 - Vite 6
@@ -28,10 +63,7 @@ The app loads a 600-record demonstration CSV directly in the browser. It does no
 - Vitest for tests
 - pnpm
 
-## Requirements
-
-- Node.js 20.19+ or 22.12+
-- pnpm 10+
+No backend, no database, no API keys. The dataset is bundled and parsed in the browser.
 
 ## Run locally
 
@@ -40,9 +72,9 @@ pnpm install
 pnpm dev
 ```
 
-Open the local URL printed by Vite.
+Requires Node 20.19+ or 22.12+ and pnpm 10+.
 
-## Quality checks and preview
+To check a production build:
 
 ```bash
 pnpm test
@@ -50,17 +82,13 @@ pnpm build
 pnpm preview
 ```
 
-`pnpm build` runs the TypeScript project build before creating the production bundle in `dist/`. `pnpm preview` serves that bundle locally.
+## Dataset
 
-## Company dataset
-
-The source data is [`public/data/companies.csv`](public/data/companies.csv). Vite serves it as a static asset, and the app fetches and parses it in the browser. The CSV header is:
+The source data is [`public/data/companies.csv`](public/data/companies.csv): 600 demonstration company records with the columns below. Vite serves it as a static asset and the app parses it in the browser.
 
 ```text
 company_number,name,old_name,state,incorporated,status,paid_up_capital_inr
 ```
-
-The parser expects these fields:
 
 | Field | Description |
 | --- | --- |
@@ -68,33 +96,31 @@ The parser expects these fields:
 | `name` | Current registered company name |
 | `old_name` | Previous name, if available |
 | `state` | Registered state |
-| `incorporated` | Incorporation date in `YYYY-MM-DD` format |
-| `status` | Company status |
+| `incorporated` | Incorporation date, `YYYY-MM-DD` |
+| `status` | `Active`, `Amalgamated`, `Strike Off` or `Under Liquidation` |
 | `paid_up_capital_inr` | Paid-up capital in Indian rupees |
 
-Supported statuses are `Active`, `Amalgamated`, `Strike Off`, and `Under Liquidation`. Duplicate headers make the dataset invalid. Rows with malformed CSV fields or invalid required values are skipped; duplicate company numbers are also skipped.
-
-The included records are for demonstration. Verify important company information against authoritative sources before relying on it.
-
-## Deploy to GitHub Pages
-
-The [GitHub Actions workflow](.github/workflows/deploy.yml) builds and deploys the site to GitHub Pages when changes are pushed to `main`. It installs dependencies from the lockfile, runs the test suite, builds with the repository base path, and publishes `dist/`.
-
-To enable deployment, configure the repository’s **Settings → Pages → Build and deployment** source as **GitHub Actions**. The workflow can also be started manually from the Actions tab.
+Rows with malformed fields or invalid required values are skipped and counted, and the count is shown to the user rather than hidden. The records are for demonstration; verify important company information against authoritative sources before relying on it.
 
 ## Project structure
 
 ```text
 public/
-  data/companies.csv       Demo company dataset
+  data/companies.csv       Demonstration dataset
 src/
-  components/              Search, filters, cards, badges, and pagination UI
-  hooks/useCompanies.ts   Dataset loading and search-index setup
-  lib/                     CSV parsing, search, filters, and focused tests
+  components/              Search bar, filters, result cards, badges, pagination, empty state
+  hooks/useCompanies.ts    Loads the dataset and builds the search index
+  lib/companies.ts         CSV fetch, parse, validate, skip bad rows
+  lib/search.ts            Query normalisation, exact tiers, fuzzy matching, ranking
+  lib/filters.ts           State and status filtering
   types/company.ts         Company and search-result types
-  utils/                   Display formatting helpers
+  utils/formatters.ts      Currency and date formatting
   App.tsx                  Page state and result composition
-  index.css                Global styles and accessibility helpers
-.github/workflows/
-  deploy.yml               GitHub Pages build and deployment
+docs/                      Screenshots used in this README
 ```
+
+## What I would do next
+
+- Move the index and matching to a server endpoint once the dataset outgrows a few thousand rows, so the browser is not downloading the whole file.
+- Put the query and filters in the URL, so a search can be shared or bookmarked.
+- Add end-to-end tests with Playwright for the search and filter flows.
