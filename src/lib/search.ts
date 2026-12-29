@@ -3,7 +3,8 @@ import Fuse from "fuse.js";
 import type { Company, SearchMatch } from "../types/company";
 
 const MAX_QUERY_LENGTH = 300;
-const MIN_IDENTIFIER_QUERY_LENGTH = 6;
+const MIN_IDENTIFIER_QUERY_LENGTH = 5;
+const MIN_FUZZY_QUERY_LENGTH = 4;
 
 function normalizeIdentifier(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -103,6 +104,24 @@ export function searchCompanies(
   // Return all exact matches without adding weak fuzzy results.
   if (exactMatches.size > 0) {
     return [...exactMatches.values()];
+  }
+
+  // Fuzzy matching is unreliable below four characters: "abc" pulls back
+  // dozens of unrelated companies. Require a plain substring hit instead.
+  if (normalizedNameQuery.length < MIN_FUZZY_QUERY_LENGTH) {
+    if (normalizedNameQuery.length < 2) return [];
+
+    const shortMatches: SearchMatch[] = [];
+
+    for (const company of companies) {
+      if (normalizeName(company.name).includes(normalizedNameQuery)) {
+        shortMatches.push({ company, matchedBy: "current name", score: 0 });
+      } else if (normalizeName(company.old_name).includes(normalizedNameQuery)) {
+        shortMatches.push({ company, matchedBy: "previous name", score: 0.1 });
+      }
+    }
+
+    return shortMatches;
   }
 
   const fuzzyMatches = fuse
