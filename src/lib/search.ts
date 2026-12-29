@@ -107,7 +107,22 @@ export function searchCompanies(
 
   const fuzzyMatches = fuse
     .search(query)
+    .filter((result) => {
+      const companyNumberMatch = result.matches?.some(
+        (match) => match.key === "company_number",
+      );
+
+      return (
+        !companyNumberMatch ||
+        (isIdentifierQuery &&
+          normalizedQuery.length >= MIN_IDENTIFIER_QUERY_LENGTH)
+      );
+    })
     .map((result): SearchMatch => {
+      const companyNumberMatch = result.matches?.some(
+        (match) => match.key === "company_number",
+      );
+
       const currentNameMatch = result.matches?.some(
         (match) => match.key === "name",
       );
@@ -118,11 +133,13 @@ export function searchCompanies(
 
       return {
         company: result.item,
-        matchedBy: currentNameMatch
-          ? "current name"
-          : previousNameMatch
-            ? "previous name"
-            : "similar name",
+        matchedBy: companyNumberMatch
+          ? "company number"
+          : currentNameMatch
+            ? "current name"
+            : previousNameMatch
+              ? "previous name"
+              : "similar name",
         score: result.score ?? 1,
         matchedRanges: Object.fromEntries(
           (result.matches ?? []).map((match) => [
@@ -149,6 +166,7 @@ export function createCompanyFuse(companies: Company[]): Fuse<Company> {
     keys: [
       { name: "name", weight: 0.58 },
       { name: "old_name", weight: 0.32 },
+      { name: "company_number", weight: 0.45 },
     ],
     includeScore: true,
     includeMatches: true,

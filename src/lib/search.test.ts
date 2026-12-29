@@ -236,4 +236,73 @@ describe("company search", () => {
     expect(results[0].matchedBy).toBe("current name");
   });
 
+  it("finds a company when its registration number has a one-character typo", () => {
+    const results = searchCompanies(
+      companies,
+      fuse,
+      "U00001DL2020PTC00000I",
+    );
+
+    expect(
+      results.some(
+        (result) =>
+          result.company.company_number === "U00001DL2020PTC000001",
+      ),
+    ).toBe(true);
+
+    expect(results[0]?.matchedBy).toBe("company number");
+  });
+
+  it("finds a company when registration number characters are transposed", () => {
+    const results = searchCompanies(
+      companies,
+      fuse,
+      "U00001DL2020PTC000010",
+    );
+
+    expect(
+      results.some(
+        (result) =>
+          result.company.company_number === "U00001DL2020PTC000001",
+      ),
+    ).toBe(true);
+  });
+
+  it("finds registration numbers regardless of letter case", () => {
+    const results = searchCompanies(
+      companies,
+      fuse,
+      "u00001dl2020ptc000001",
+    );
+
+    expect(results[0]?.company.company_number).toBe(
+      "U00001DL2020PTC000001",
+    );
+  });
+
+  it("finds a company using its previous name with a typo", () => {
+    const results = searchCompanies(
+      companies,
+      fuse,
+      "Old North Star Servics",
+    );
+
+    expect(
+      results.some(
+        (result) =>
+          result.company.company_number === "U00001DL2020PTC000001",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects punctuation-only queries", () => {
+    expect(searchCompanies(companies, fuse, "!!!!!!!!")).toHaveLength(0);
+  });
+
+  it("handles Unicode compatibility characters when checking query length", () => {
+    const query = "ﬃ".repeat(101);
+
+    expect(searchCompanies(companies, fuse, query)).toHaveLength(0);
+  });
+
 });

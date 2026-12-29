@@ -32,7 +32,8 @@ export default function App() {
   const options = useMemo(() => getFilterOptions(companies), [companies]);
   const hasFilters = Boolean(state || status);
   const hasQuery = Boolean(query.trim());
-  const tooLong = query.length > MAX_QUERY_LENGTH;
+  const normalizedQueryLength = query.normalize("NFKC").trim().length;
+  const tooLong = normalizedQueryLength > MAX_QUERY_LENGTH;
 
   const searched = useMemo(
     () => tooLong
@@ -175,7 +176,7 @@ export default function App() {
           {tooLong ? (
             <div role="alert" className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:p-5">
               <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700"><FilterX size={18} /></div>
-              <div><p className="font-semibold">That search is a little too long</p><p className="mt-1 leading-6 text-amber-900/80">Your query has {query.length} characters. Shorten it to {MAX_QUERY_LENGTH} characters or fewer to search the directory.</p></div>
+              <div><p className="font-semibold">That search is a little too long</p><p className="mt-1 leading-6 text-amber-900/80">Your query has {normalizedQueryLength} characters after normalization. Shorten it to {MAX_QUERY_LENGTH} characters or fewer to search the directory.</p></div>
             </div>
           ) : visible.length > 0 ? (
             <>
@@ -185,7 +186,15 @@ export default function App() {
               <div className="mt-7"><Pagination page={page} pageCount={pageCount} onPageChange={setPage} /></div>
             </>
           ) : (
-            <EmptyState hasQuery={hasQuery} hasFilters={hasFilters} onReset={resetAll} />
+            <EmptyState
+              hasQuery={hasQuery}
+              hasFilters={hasFilters}
+              onReset={resetAll}
+              invalidQuery={
+                hasQuery &&
+                !/[a-z0-9]/i.test(query.normalize("NFKC"))
+              }
+            />
           )}
         </section>
 
