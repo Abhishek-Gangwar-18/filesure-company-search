@@ -22,7 +22,7 @@ export function CompanyCard({ match, query }: { match: SearchMatch; query: strin
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold uppercase tracking-[0.11em] text-slate-400">
             <span>Company record</span><span className="text-slate-300">/</span>
-            <span className="inline-flex min-w-0 items-center gap-1 font-semibold tracking-normal text-slate-500"><Hash size={11} /><span className="break-all"><HighlightText text={company.company_number} query={query} /></span></span>
+            <span className="inline-flex min-w-0 items-center gap-1 font-semibold tracking-normal text-slate-500"><Hash size={11} /><span className="break-all"><HighlightText text={company.company_number} ranges={match.matchedRanges?.company_number} query={query} /></span></span>
           </div>
           <h3 className="break-words text-[15px] font-bold leading-6 tracking-tight text-slate-950 sm:text-base"><HighlightText text={company.name} ranges={match.matchedRanges?.name} query={query} /></h3>
           {company.old_name && <p className="mt-1 break-words text-xs leading-5 text-slate-500">Previously known as <span className="font-semibold text-slate-700"><HighlightText text={company.old_name} ranges={match.matchedRanges?.old_name} query={query} /></span></p>}
