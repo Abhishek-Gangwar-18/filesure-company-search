@@ -2,7 +2,7 @@
 
 A ChatGPT conversation, kept as a record of how Filesure Company Search was built.
 
-- Source: https://chatgpt.com/share/6b337936-de84-83e8-8c9b-905f4de00978
+- Source: https://chatgpt.com/share/6b3542c6-8fb8-83ec-a583-707923804c55
 - Exported: 29 December 2026
 - 14 messages from me, 15 replies from ChatGPT
 
